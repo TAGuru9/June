@@ -1,0 +1,62 @@
+PEPPERRUNNER v4.0 | CONFIGURATION GUIDE
+
+1. Open JSON: use an approved existing QA/DEV configuration, not a blank template, for live work.
+2. Select a job. Job options edits are applied on selection or when leaving a text field.
+3. Job JSON: edit advanced fields using the working JSON template (file actions, LOBs,
+   child aliases, agents and parameter arrays). Refresh options after raw edits.
+4. Full JSON preview updates on edits. It includes existing connection information;
+   keep it restricted. Never share credentials, PHI or unsanitized screenshots.
+5. Add job creates a disabled entry. Clone job copies all details but clears identity
+   and dependency selection. Review every inherited action before enabling.
+6. Validate checks syntax, aliases, dependency graph and selected settings. It is not
+   a substitute for the actual engine preflight or scheduler verification.
+7. Save Draft permits incomplete configuration and uses _draft.json at the end.
+8. Save As creates a new final JSON after editor validation. Save updates the current
+   final file, with confirmation and backup. Save from a draft prompts for a final path.
+9. Keep working config unchanged until authorized testing. Engine does not auto-load drafts.
+
+JOB IDENTITY
+name: exact scheduler definition name. JobidAlias: numeric definition alias, not runtime ID.
+Jobid: legacy field; preserve actual definition. Enabled: N for unfinished jobs.
+InsertJob: whether insertion is requested. ChildPresent/noofchildjobs: expected inventory.
+ExecutionOrder: descriptive/order field; DependsOn defines prerequisites.
+
+EXECUTION
+Mode: Interactive only for current release. Automated is reserved and blocked on final save.
+ProductionDateMode: SystemDate only when VM date matches scheduler date; Manual for approved date.
+RunWithDependencies=N: selected job only; scheduler dependencies are not automatically bypassed.
+RunWithDependencies=Y: include prerequisites listed in DependsOn; use numeric aliases.
+Example: Translation 372179 has no prerequisites. Load 250997 depends on 372179.
+A new standalone job has no prerequisites; a new workflow job lists its actual prerequisite(s).
+Repeat/concurrent: N by default for new jobs; enable only with approved isolation.
+
+TEST DATA
+TestDataRequired=Y: input is required; readiness must be verified even when creation is disabled.
+TestData.Enabled=Y: enhanced preparation. Provide source/working paths and actual file actions.
+NetworkDelivery=Y: requires approved destination and explicit authorization.
+samplecreate: legacy creation flag; preserve existing behavior. XMLProcessing: optional.
+
+CHILD ACTIONS
+Enabled: child management; preserve existing ParameterUpdates block independently.
+UseProcessedLOBs: choose configured children based on processed LOBs where applicable.
+RemovalMode: Individual supported. Batch and ReuseVerifiedInventory=Y are pending;
+final save blocks these settings. RemovalBatchSize is reserved, ignored by current engine.
+ReleaseDependents: do not enable without verifying scheduler behavior and approval.
+ParameterUpdates.Enabled=Y: edit detailed mappings in Job JSON; use actual child alias,
+agent, original values, position and updated values from approved template.
+
+OVERRIDE AND MONITORING
+DependencyOverride.Enabled=Y only if approved for that job; does not grant authorization.
+Waiting On Dependencies + actual input readiness + approval + runtime identity are required.
+MonitorChildren/MonitorNestedChildren: configured monitoring scope.
+PollingIntervalSeconds: 30 and TimeoutMinutes: 120 are initial defaults, not guarantees.
+
+EXECUTION FROM POWERSHELL
+Use the existing TidalImporter.ps1 command with approved credentials and change ID.
+Target the exact job name, e.g. QA:02.30.0000.D.837_Keyword_Load.
+For workflow select the terminal job and enable RunWithDependencies in its JSON.
+For standalone use N. Reconcile prior occurrences and files before repeat runs.
+This GUI only edits files; it does not connect to Tidal, run scripts, or approve actions.
+
+STATUS: automatic override input propagation, batch removal, unattended approvals and
+advanced GUI schema verification require further integration/testing.
