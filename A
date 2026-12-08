@@ -1,51 +1,29 @@
 
-$root = "C:\PepperRunner\Source"
+Add-Type -AssemblyName System.Windows.Forms
 
-$files = Get-ChildItem $root -Recurse -File |
-    Where-Object {
-        $_.Extension -in ".ps1", ".psm1" -and
-        $_.FullName -notlike "*\Backups\*"
-    }
+$dialog = New-Object System.Windows.Forms.OpenFileDialog
+$dialog.Filter = "JSON Files (*.json)|*.json"
+$dialog.Title = "Select Corrected QA JSON"
 
-Write-Host "`n=== CHILD REMOVAL BLOCK ===" `
-    -ForegroundColor Cyan
+if ($dialog.ShowDialog() -eq "OK") {
 
-$files | Select-String `
-    -SimpleMatch "Child removal is not enabled" `
-    -Context 15,15
+    $cfg = Get-Content -LiteralPath $dialog.FileName -Raw |
+        ConvertFrom-Json
 
-Write-Host "`n=== RUNTIME FLAGS ===" `
-    -ForegroundColor Cyan
+    Write-Host "Selected JSON: $($dialog.FileName)" `
+        -ForegroundColor Cyan
 
-$files | Select-String `
-    -Pattern 'AllowChildRemoval|EnableChildRemoval|ChildRemovalEnabled' `
-    -Context 2,2
-
-Write-Host "`n=== ALIAS VERIFICATION ===" `
-    -ForegroundColor Cyan
-
-$files | Select-String `
-    -SimpleMatch "Exact alias verification required" `
-    -Context 10,10
-
-Write-Host "`n=== LOADED MODULES ===" `
-    -ForegroundColor Cyan
-
-Get-Module *Tidal* |
-    Select-Object Name, Path
-
-Write-Host "`n=== CONFIGURATION ===" `
-    -ForegroundColor Cyan
-
-$global:TidalFullConfig.jobgroup |
-    Where-Object {
-        $_.JobidAlias -eq "372179"
-    } |
-    ForEach-Object {
-        $_.ChildJobActions |
-            Select-Object Enabled,
-                UseProcessedLOBs,
-                RemovalMode,
-                ReuseVerifiedInventory,
-                ReleaseDependents
-    }
+    $cfg.jobgroup |
+        Where-Object {
+            $_.JobidAlias -eq "372179"
+        } |
+        ForEach-Object {
+            $_.ChildJobActions |
+                Select-Object Enabled,
+                    UseProcessedLOBs,
+                    RemovalMode,
+                    RemovalBatchSize,
+                    ReuseVerifiedInventory,
+                    ReleaseDependents
+        }
+}
