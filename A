@@ -1,8 +1,23 @@
-# ==========================================
-# PEPPERRUNNER V4 - AUTHORIZATION MODULE
-# ==========================================
+Write-Host "===== PEPPERRUNNER JENKINS PREFLIGHT ====="
 
-$authorizationModule = Join-Path `
-    $PSScriptRoot "Security\TidalAuthorization.psm1"
+Write-Host "Jenkins Job: $env:JOB_NAME"
+Write-Host "Jenkins Node: $env:NODE_NAME"
+Write-Host "Application: $env:TA_APPLICATION"
+Write-Host "Environment: $env:TA_ENVTYPE"
 
-Import-Module $authorizationModule -ErrorAction Stop
+$identity = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
+
+Write-Host "Service Account: $identity"
+
+$securityPath = "C:\PepperRunner\Source\Security"
+
+Import-Module "$securityPath\TidalAuthorization.psm1" `
+    -Force -ErrorAction Stop
+
+$policy = Get-TidalAutomatedPolicy
+
+Write-Host "Policy Version: $($policy.PolicyVersion)"
+Write-Host "Policy Enabled: $($policy.Enabled)"
+
+Write-Host "[PASS] Jenkins security module loaded."
+Write-Host "[NOTE] No Tidal jobs submitted."
