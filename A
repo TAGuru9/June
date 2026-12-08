@@ -1,29 +1,27 @@
 
-Add-Type -AssemblyName System.Windows.Forms
+# ==========================================
+# V4 CHILD REMOVAL PLAN DIAGNOSTICS
+# ==========================================
 
-$dialog = New-Object System.Windows.Forms.OpenFileDialog
-$dialog.Filter = "JSON Files (*.json)|*.json"
-$dialog.Title = "Select Corrected QA JSON"
+Write-Host "`n[DEBUG] Child removal plan received" -ForegroundColor Cyan
 
-if ($dialog.ShowDialog() -eq "OK") {
+Write-Host "[DEBUG] Object count: $(@($Plan).Count)"
 
-    $cfg = Get-Content -LiteralPath $dialog.FileName -Raw |
-        ConvertFrom-Json
+foreach ($item in @($Plan)) {
 
-    Write-Host "Selected JSON: $($dialog.FileName)" `
-        -ForegroundColor Cyan
+    if ($null -eq $item) {
+        Write-Host "[DEBUG] NULL object"
+        continue
+    }
 
-    $cfg.jobgroup |
-        Where-Object {
-            $_.JobidAlias -eq "372179"
-        } |
-        ForEach-Object {
-            $_.ChildJobActions |
-                Select-Object Enabled,
-                    UseProcessedLOBs,
-                    RemovalMode,
-                    RemovalBatchSize,
-                    ReuseVerifiedInventory,
-                    ReleaseDependents
-        }
+    Write-Host "[DEBUG] Object type: $($item.GetType().FullName)"
+    Write-Host "[DEBUG] Properties: $($item.PSObject.Properties.Name -join ', ')"
+    Write-Host "[DEBUG] Enabled: $($item.Enabled)"
+    Write-Host "[DEBUG] Status: $($item.Status)"
+    Write-Host "[DEBUG] ParentRuntimeID: $($item.ParentRuntimeID)"
+    Write-Host "[DEBUG] ParentStatus: $($item.ParentStatus)"
+    Write-Host "[DEBUG] KeepJobs: $(@($item.KeepJobs | Where-Object { $_ }).Count)"
+    Write-Host "[DEBUG] RemoveJobs: $(@($item.RemoveJobs | Where-Object { $_ }).Count)"
 }
+
+# Existing safety validation - retain
