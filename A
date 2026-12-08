@@ -1,23 +1,28 @@
-Write-Host "===== PEPPERRUNNER JENKINS PREFLIGHT ====="
 
-Write-Host "Jenkins Job: $env:JOB_NAME"
-Write-Host "Jenkins Node: $env:NODE_NAME"
-Write-Host "Application: $env:TA_APPLICATION"
-Write-Host "Environment: $env:TA_ENVTYPE"
-
-$identity = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
-
-Write-Host "Service Account: $identity"
-
-$securityPath = "C:\PepperRunner\Source\Security"
-
-Import-Module "$securityPath\TidalAuthorization.psm1" `
-    -Force -ErrorAction Stop
-
-$policy = Get-TidalAutomatedPolicy
-
-Write-Host "Policy Version: $($policy.PolicyVersion)"
-Write-Host "Policy Enabled: $($policy.Enabled)"
-
-Write-Host "[PASS] Jenkins security module loaded."
-Write-Host "[NOTE] No Tidal jobs submitted."
+{
+    "PolicyVersion": "1.0",
+    "Enabled": false,
+    "AllowedEnvironments": [
+        "QA",
+        "DEV"
+    ],
+    "AllowedServiceAccounts": [],
+    "AllowedJenkinsJobs": [],
+    "AllowedApplications": [],
+    "ApprovedConfigurations": [],
+    "ApprovedJobDefinitions": [],
+    "ApprovedDestinations": [],
+    "Permissions": {
+        "ExecuteJobs": false,
+        "NetworkDelivery": false,
+        "ChildRemoval": false,
+        "ParameterUpdates": false,
+        "ParentRelease": false,
+        "DependencyOverride": false
+    },
+    "RequireExactAliasVerification": true,
+    "RequireParentHeldForRemoval": true,
+    "RequireInputVerification": true,
+    "PreventDuplicateExecution": true,
+    "AllowProduction": false
+}
