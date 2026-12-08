@@ -1,27 +1,12 @@
+$verified = Get-TidalOptimizedRemovalPlan @argsPlan
 
-# ==========================================
-# V4 CHILD REMOVAL PLAN DIAGNOSTICS
-# ==========================================
-
-Write-Host "`n[DEBUG] Child removal plan received" -ForegroundColor Cyan
-
-Write-Host "[DEBUG] Object count: $(@($Plan).Count)"
-
-foreach ($item in @($Plan)) {
-
-    if ($null -eq $item) {
-        Write-Host "[DEBUG] NULL object"
-        continue
-    }
-
-    Write-Host "[DEBUG] Object type: $($item.GetType().FullName)"
-    Write-Host "[DEBUG] Properties: $($item.PSObject.Properties.Name -join ', ')"
-    Write-Host "[DEBUG] Enabled: $($item.Enabled)"
-    Write-Host "[DEBUG] Status: $($item.Status)"
-    Write-Host "[DEBUG] ParentRuntimeID: $($item.ParentRuntimeID)"
-    Write-Host "[DEBUG] ParentStatus: $($item.ParentStatus)"
-    Write-Host "[DEBUG] KeepJobs: $(@($item.KeepJobs | Where-Object { $_ }).Count)"
-    Write-Host "[DEBUG] RemoveJobs: $(@($item.RemoveJobs | Where-Object { $_ }).Count)"
+if (
+    $null -eq $verified -or
+    @($verified).Count -ne 1 -or
+    $verified.Verified -ne $true -or
+    $verified.Status -ne "PASS" -or
+    [string]$verified.ParentRuntimeID -ne
+    [string]$ctx.ParentRuntimeID
+) {
+    throw "Child removal plan verification failed."
 }
-
-# Existing safety validation - retain
