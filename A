@@ -1,12 +1,23 @@
-# Detect Jenkins execution automatically
-$isJenkins = (
-    -not [string]::IsNullOrWhiteSpace($env:JENKINS_URL) -and
-    -not [string]::IsNullOrWhiteSpace($env:BUILD_NUMBER)
-)
+$policyCommand = Get-Command `
+    Assert-TidalAutomatedAuthorization `
+    -ErrorAction SilentlyContinue
 
-if ($isJenkins) {
-    $result.Mode = "Automated"
-
-    Write-Host "[V4][INFO] Jenkins execution detected." `
-        -ForegroundColor Cyan
+if ($null -eq $policyCommand) {
+    throw "Trusted Jenkins authorization policy is not installed."
 }
+
+$authorization = Assert-TidalAutomatedAuthorization `
+    -JobConfig $selectedJob `
+    -Environment $environment `
+    -ProductionDate $productionDate
+
+if (
+    $null -eq $authorization -or
+    $authorization.Approved -isnot [bool] -or
+    $authorization.Approved -ne $true
+) {
+    throw "Automated execution authorization failed."
+}
+
+Write-Host "[V4][PASS] Automated execution authorized." `
+    -ForegroundColor Green
