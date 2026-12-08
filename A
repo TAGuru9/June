@@ -1,23 +1,27 @@
-$policyCommand = Get-Command `
-    Assert-TidalAutomatedAuthorization `
-    -ErrorAction SilentlyContinue
-
-if ($null -eq $policyCommand) {
-    throw "Trusted Jenkins authorization policy is not installed."
+{
+    "PolicyVersion": "1.0",
+    "Enabled": false,
+    "AllowedEnvironments": [
+        "QA",
+        "DEV"
+    ],
+    "AllowedServiceAccounts": [],
+    "AllowedJenkinsJobs": [],
+    "AllowedApplications": [],
+    "ApprovedConfigurations": [],
+    "ApprovedJobDefinitions": [],
+    "ApprovedDestinations": [],
+    "Permissions": {
+        "ExecuteJobs": false,
+        "NetworkDelivery": false,
+        "ChildRemoval": false,
+        "ParameterUpdates": false,
+        "ParentRelease": false,
+        "DependencyOverride": false
+    },
+    "RequireExactAliasVerification": true,
+    "RequireParentHeldForRemoval": true,
+    "RequireInputVerification": true,
+    "PreventDuplicateExecution": true,
+    "AllowProduction": false
 }
-
-$authorization = Assert-TidalAutomatedAuthorization `
-    -JobConfig $selectedJob `
-    -Environment $environment `
-    -ProductionDate $productionDate
-
-if (
-    $null -eq $authorization -or
-    $authorization.Approved -isnot [bool] -or
-    $authorization.Approved -ne $true
-) {
-    throw "Automated execution authorization failed."
-}
-
-Write-Host "[V4][PASS] Automated execution authorized." `
-    -ForegroundColor Green
