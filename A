@@ -1,6 +1,45 @@
-Get-ChildItem "C:\PepperRunner\Source" -Recurse -File |
-Where-Object {
-    $_.Extension -in ".ps1", ".psm1"
-} |
-Select-String -Pattern 'function\s+Get-TidalExecutionEngine' `
-    -Context 0,50
+function Get-TidalExecutionEngine {
+
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)]
+        [object]$JobConfig
+    )
+
+    # Check complete JSON configuration version
+    $fullConfig = Get-Variable `
+        -Name TidalFullConfig `
+        -Scope Global `
+        -ValueOnly `
+        -ErrorAction SilentlyContinue
+
+    if ($null -ne $fullConfig) {
+
+        if ([string]$fullConfig.Metadata.FrameworkVersion -eq "4.0") {
+
+            return "V4"
+        }
+    }
+
+    # Check individual job configuration
+    if ([string]$JobConfig.Metadata.FrameworkVersion -eq "4.0") {
+
+        return "V4"
+    }
+
+    # Preserve existing V4 feature detection
+    if (
+        $JobConfig.TestData.Enabled -eq "Y" -or
+        $JobConfig.ChildJobActions.Enabled -eq "Y" -or
+        $JobConfig.ChildJobActions.ParameterUpdates.Enabled -eq "Y" -or
+        @(
+            $JobConfig.DependsOn |
+            Where-Object { $_ }
+        ).Count -gt 0
+    ) {
+        return "V4"
+    }
+
+    # Backward compatibility
+    return "Legacy"
+}
