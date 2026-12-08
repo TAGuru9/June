@@ -1,15 +1,1 @@
-$tokens = $null
-$errors = $null
-
-$null = [System.Management.Automation.Language.Parser]::ParseFile(
-    "C:\PepperRunner\Source\TidalCICDRunTidal.psm1",
-    [ref]$tokens,
-    [ref]$errors
-)
-
-if ($errors.Count -eq 0) {
-    Write-Host "SYNTAX VALIDATION PASSED" -ForegroundColor Green
-}
-else {
-    $errors
-}
+Select-String -Path .\TidalCICDRunTidal.psm1 -Pattern 'Unattended|NonInteractive|Jenkins|Interactive' -Context 2,2
