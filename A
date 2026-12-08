@@ -1,1 +1,12 @@
-Select-String -Path .\TidalCICDRunTidal.psm1 -Pattern 'Unattended|NonInteractive|Jenkins|Interactive' -Context 2,2
+# Detect Jenkins execution automatically
+$isJenkins = (
+    -not [string]::IsNullOrWhiteSpace($env:JENKINS_URL) -and
+    -not [string]::IsNullOrWhiteSpace($env:BUILD_NUMBER)
+)
+
+if ($isJenkins) {
+    $result.Mode = "Automated"
+
+    Write-Host "[V4][INFO] Jenkins execution detected." `
+        -ForegroundColor Cyan
+}
