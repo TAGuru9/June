@@ -1,46 +1,15 @@
+$tokens = $null
+$errors = $null
 
-$plan = Get-TidalOptimizedRemovalPlan @argsPlan
+$null = [System.Management.Automation.Language.Parser]::ParseFile(
+    "C:\PepperRunner\Source\TidalCICDRunTidal.psm1",
+    [ref]$tokens,
+    [ref]$errors
+)
 
-if ($null -eq $plan -or @($plan).Count -ne 1) {
-    throw "Invalid child removal plan object."
-}
-
-if (
-    $plan.Verified -is [bool] -and
-    $plan.Verified -eq $true -and
-    $plan.Status -eq "PASS"
-) {
-    $verified = $plan
-
-    Write-Host "[V4][INFO] Plan already verified." `
-        -ForegroundColor Green
-}
-elseif (
-    $plan.Enabled -is [bool] -and
-    $plan.Enabled -eq $true -and
-    $plan.Status -eq "PREVIEW"
-) {
-    Write-Host "[V4][INFO] Verifying preview plan." `
-        -ForegroundColor Cyan
-
-    $verified = Confirm-TidalChildRemovalPlan `
-        -Plan $plan `
-        -Connection $ctx.Connection `
-        -ExpectedEnvironment $ctx.ExpectedEnvironment `
-        -ProductionDate $ctx.ProductionDate
+if ($errors.Count -eq 0) {
+    Write-Host "SYNTAX VALIDATION PASSED" -ForegroundColor Green
 }
 else {
-    throw "Invalid or disabled child removal plan."
-}
-
-if (
-    $null -eq $verified -or
-    @($verified).Count -ne 1 -or
-    $verified.Verified -isnot [bool] -or
-    $verified.Verified -ne $true -or
-    $verified.Status -ne "PASS" -or
-    [string]$verified.ParentRuntimeID -ne
-    [string]$ctx.ParentRuntimeID
-) {
-    throw "Child removal plan verification failed."
+    $errors
 }
