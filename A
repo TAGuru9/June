@@ -1,254 +1,51 @@
 
-Add-Type -AssemblyName System.Windows.Forms
+$root = "C:\PepperRunner\Source"
 
-# Select original working JSON
-$dialog = New-Object System.Windows.Forms.OpenFileDialog
-$dialog.Filter = "JSON Files (*.json)|*.json"
-$dialog.Title = "Select Original QA Configuration"
-
-if ($dialog.ShowDialog() -ne "OK") {
-    return
-}
-
-$sourceFile = $dialog.FileName
-
-$outputFile = Join-Path `
-    (Split-Path $sourceFile -Parent) `
-    "QA_config_V4_Corrected.json"
-
-# Load original JSON
-$config = Get-Content -LiteralPath $sourceFile -Raw |
-    ConvertFrom-Json -ErrorAction Stop
-
-# Helper function to update or add properties
-function Set-JsonProperty {
-    param(
-        [object]$Object,
-        [string]$Name,
-        $Value
-    )
-
-    if ($null -eq $Object) {
-        throw "Cannot update missing object: $Name"
-    }
-
-    if ($Object.PSObject.Properties[$Name]) {
-        $Object.$Name = $Value
-    }
-    else {
-        $Object | Add-Member `
-            -MemberType NoteProperty `
-            -Name $Name `
-            -Value $Value
-    }
-}
-
-function Get-JsonSection {
-    param(
-        [object]$Object,
-        [string]$Name
-    )
-
-    if ($null -eq $Object.$Name) {
-        Set-JsonProperty $Object $Name ([pscustomobject]@{})
-    }
-
-    if ($Object.$Name -isnot [pscustomobject]) {
-        throw "Invalid JSON section: $Name"
-    }
-
-    return $Object.$Name
-}
-
-# Validate required jobs
-$requiredAliases = @(
-    "372179",
-    "250997",
-    "251991"
-)
-
-foreach ($alias in $requiredAliases) {
-
-    $matches = @(
-        $config.jobgroup |
-        Where-Object {
-            [string]$_.JobidAlias -eq $alias
-        }
-    )
-
-    if ($matches.Count -ne 1) {
-        throw "Expected exactly one job with alias $alias"
-    }
-}
-
-# Validate that this is QA configuration
-$connections = @(
-    $config.data |
-    Where-Object { $_.Env -eq "QA" }
-)
-
-if ($connections.Count -ne 1) {
-    throw "Expected exactly one QA connection."
-}
-
-# Configure workflow
-foreach ($job in $config.jobgroup) {
-
-    $alias = [string]$job.JobidAlias
-
-    if ($alias -notin $requiredAliases) {
-        continue
-    }
-
-    $settings = Get-JsonSection $job "ExecutionSettings"
-    $override = Get-JsonSection $job "DependencyOverride"
-    $monitor = Get-JsonSection $job "JobMonitoring"
-    $xml = Get-JsonSection $job "XMLProcessing"
-    $testData = Get-JsonSection $job "TestData"
-    $childActions = Get-JsonSection $job "ChildJobActions"
-
-    # Common execution settings
-    Set-JsonProperty $job "Enabled" "Y"
-    Set-JsonProperty $job "InsertJob" "Y"
-
-    Set-JsonProperty $settings "Mode" "Interactive"
-    Set-JsonProperty $settings "ProductionDateMode" "SystemDate"
-    Set-JsonProperty $settings "AllowRepeatExecution" "N"
-    Set-JsonProperty $settings "AllowConcurrentExecution" "N"
-
-    # Monitoring
-    Set-JsonProperty $monitor "Enabled" "Y"
-    Set-JsonProperty $monitor "MonitorChildren" "Y"
-    Set-JsonProperty $monitor "MonitorNestedChildren" "Y"
-    Set-JsonProperty $monitor "ExpectedStatus" "Completed Normally"
-    Set-JsonProperty $monitor "PollingIntervalSeconds" 10
-    Set-JsonProperty $monitor "TimeoutMinutes" 120
-
-    Set-JsonProperty $xml "Enabled" "N"
-
-    switch ($alias) {
-
-        "372179" {
-
-            # Inbound 837 Optum
-
-            Set-JsonProperty $job "ExecutionOrder" 1
-            Set-JsonProperty $job "DependsOn" @()
-            Set-JsonProperty $job "TestDataRequired" "Y"
-
-            Set-JsonProperty $settings "RunWithDependencies" "N"
-            Set-JsonProperty $settings "NetworkDelivery" "Y"
-
-            Set-JsonProperty $override "Enabled" "N"
-
-            Set-JsonProperty $testData "Enabled" "Y"
-
-            Set-JsonProperty $childActions "Enabled" "Y"
-            Set-JsonProperty $childActions "UseProcessedLOBs" "Y"
-            Set-JsonProperty $childActions "RemovalMode" "Batch"
-            Set-JsonProperty $childActions "RemovalBatchSize" "5"
-            Set-JsonProperty $childActions "ReuseVerifiedInventory" "Y"
-            Set-JsonProperty $childActions "ReleaseDependents" "N"
-
-            if (@($testData.Files | Where-Object { $_ }).Count -eq 0) {
-                throw "Inbound 837 test data files are missing."
-            }
-
-            if (@($childActions.SubJobs | Where-Object { $_ }).Count -eq 0) {
-                throw "Inbound 837 child job mappings are missing."
-            }
-
-            Write-Host "[OK] Inbound 837 configured" -ForegroundColor Green
-        }
-
-        "250997" {
-
-            # 837 Keyword Load
-
-            Set-JsonProperty $job "ExecutionOrder" 2
-            Set-JsonProperty $job "DependsOn" @("372179")
-            Set-JsonProperty $job "TestDataRequired" "N"
-
-            Set-JsonProperty $settings "RunWithDependencies" "Y"
-            Set-JsonProperty $settings "NetworkDelivery" "N"
-
-            Set-JsonProperty $override "Enabled" "Y"
-            Set-JsonProperty $override "RequiresInputReady" "Y"
-            Set-JsonProperty $override "MaxAttempts" 1
-
-            Set-JsonProperty $override "AllowedStatuses" @(
-                "Waiting On Dependency",
-                "Waiting On Dependencies"
-            )
-
-            Set-JsonProperty $testData "Enabled" "N"
-            Set-JsonProperty $childActions "Enabled" "N"
-
-            Write-Host "[OK] Keyword Load configured" -ForegroundColor Green
-        }
-
-        "251991" {
-
-            # ACS Inbound Claims Load
-
-            Set-JsonProperty $job "ExecutionOrder" 3
-            Set-JsonProperty $job "DependsOn" @("250997")
-            Set-JsonProperty $job "TestDataRequired" "N"
-
-            Set-JsonProperty $settings "RunWithDependencies" "Y"
-            Set-JsonProperty $settings "NetworkDelivery" "N"
-
-            Set-JsonProperty $override "Enabled" "N"
-            Set-JsonProperty $testData "Enabled" "N"
-            Set-JsonProperty $childActions "Enabled" "N"
-
-            Write-Host "[OK] ACS Claims Load configured" -ForegroundColor Green
-        }
-    }
-}
-
-# Framework metadata
-$metadata = Get-JsonSection $config "Metadata"
-
-Set-JsonProperty $metadata "FrameworkVersion" "4.0"
-Set-JsonProperty $metadata "ConfigurationStatus" "Draft"
-
-# Generate complete JSON
-$json = $config | ConvertTo-Json -Depth 100
-
-# Validate JSON syntax
-$null = $json | ConvertFrom-Json -ErrorAction Stop
-
-# Prevent overwriting existing configuration
-if (Test-Path -LiteralPath $outputFile) {
-    throw "Output file already exists: $outputFile"
-}
-
-# Save new file
-$json | Set-Content `
-    -LiteralPath $outputFile `
-    -Encoding UTF8 `
-    -ErrorAction Stop
-
-Write-Host ""
-Write-Host "========================================" -ForegroundColor Cyan
-Write-Host " PEPPERRUNNER V4 CONFIGURATION CREATED"
-Write-Host "========================================" -ForegroundColor Cyan
-
-Write-Host "Output: $outputFile"
-
-$config.jobgroup |
+$files = Get-ChildItem $root -Recurse -File |
     Where-Object {
-        [string]$_.JobidAlias -in $requiredAliases
-    } |
-    Sort-Object ExecutionOrder |
-    Select-Object ExecutionOrder,
-                  name,
-                  JobidAlias,
-                  Enabled,
-                  DependsOn |
-    Format-Table -AutoSize
+        $_.Extension -in ".ps1", ".psm1" -and
+        $_.FullName -notlike "*\Backups\*"
+    }
 
-Write-Host "Original JSON preserved." -ForegroundColor Green
-Write-Host "JSON syntax validation completed." -ForegroundColor Green
-Write-Host "Runtime preflight still required." -ForegroundColor Yellow
+Write-Host "`n=== CHILD REMOVAL BLOCK ===" `
+    -ForegroundColor Cyan
+
+$files | Select-String `
+    -SimpleMatch "Child removal is not enabled" `
+    -Context 15,15
+
+Write-Host "`n=== RUNTIME FLAGS ===" `
+    -ForegroundColor Cyan
+
+$files | Select-String `
+    -Pattern 'AllowChildRemoval|EnableChildRemoval|ChildRemovalEnabled' `
+    -Context 2,2
+
+Write-Host "`n=== ALIAS VERIFICATION ===" `
+    -ForegroundColor Cyan
+
+$files | Select-String `
+    -SimpleMatch "Exact alias verification required" `
+    -Context 10,10
+
+Write-Host "`n=== LOADED MODULES ===" `
+    -ForegroundColor Cyan
+
+Get-Module *Tidal* |
+    Select-Object Name, Path
+
+Write-Host "`n=== CONFIGURATION ===" `
+    -ForegroundColor Cyan
+
+$global:TidalFullConfig.jobgroup |
+    Where-Object {
+        $_.JobidAlias -eq "372179"
+    } |
+    ForEach-Object {
+        $_.ChildJobActions |
+            Select-Object Enabled,
+                UseProcessedLOBs,
+                RemovalMode,
+                ReuseVerifiedInventory,
+                ReleaseDependents
+    }
