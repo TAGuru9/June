@@ -1,3 +1,4 @@
+
 function Get-TidalExecutionEngine {
 
     [CmdletBinding()]
@@ -6,7 +7,7 @@ function Get-TidalExecutionEngine {
         [object]$JobConfig
     )
 
-    # Check complete JSON configuration version
+    # Check full JSON configuration
     $fullConfig = Get-Variable `
         -Name TidalFullConfig `
         -Scope Global `
@@ -14,20 +15,17 @@ function Get-TidalExecutionEngine {
         -ErrorAction SilentlyContinue
 
     if ($null -ne $fullConfig) {
-
-        if ([string]$fullConfig.Metadata.FrameworkVersion -eq "4.0") {
-
+        if ($fullConfig.Metadata.FrameworkVersion -eq "4.0") {
             return "V4"
         }
     }
 
-    # Check individual job configuration
-    if ([string]$JobConfig.Metadata.FrameworkVersion -eq "4.0") {
-
+    # Check individual job metadata
+    if ($JobConfig.Metadata.FrameworkVersion -eq "4.0") {
         return "V4"
     }
 
-    # Preserve existing V4 feature detection
+    # Existing V4 feature detection
     if (
         $JobConfig.TestData.Enabled -eq "Y" -or
         $JobConfig.ChildJobActions.Enabled -eq "Y" -or
@@ -40,6 +38,6 @@ function Get-TidalExecutionEngine {
         return "V4"
     }
 
-    # Backward compatibility
+    # Support existing legacy configurations
     return "Legacy"
 }
