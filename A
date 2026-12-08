@@ -2,4 +2,5 @@ Get-ChildItem "C:\PepperRunner\Source" -Recurse -File |
 Where-Object {
     $_.Extension -in ".ps1", ".psm1"
 } |
-Select-String -SimpleMatch "Execution Engine:"
+Select-String -Pattern 'function\s+Get-TidalExecutionEngine' `
+    -Context 0,50
