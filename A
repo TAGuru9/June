@@ -1,232 +1,31 @@
+# Read JSON with explicit UTF-8 encoding
+$rawJson = Get-Content `
+    -LiteralPath $configPath `
+    -Raw `
+    -Encoding UTF8 `
+    -ErrorAction Stop
 
-$ErrorActionPreference = "Stop"
+# Remove leading BOM and surrounding whitespace
+$rawJson = $rawJson.TrimStart([char]0xFEFF).Trim()
 
-# ==========================================
-# PEPPERRUNNER V4.0 - JENKINS EXECUTION
-# QA TEST AUTOMATION TEAM
-# ==========================================
+if ([string]::IsNullOrWhiteSpace($rawJson)) {
+    throw "Configuration JSON is empty."
+}
 
-$rootPath = "C:\PepperRunner"
-$sourcePath = Join-Path $rootPath "Source"
-$runnerPath = Join-Path $rootPath "Runner"
-$securityPath = Join-Path $sourcePath "Security"
-$reportsPath = Join-Path $runnerPath "Reports"
+if (!$rawJson.StartsWith("{") -or
+    !$rawJson.EndsWith("}")) {
 
-$importerPath = Join-Path `
-    $sourcePath "TidalImporter.ps1"
-
-# Keep true until automated authorization
-# and runtime safeguards are implemented.
-$preflightOnly = $true
+    throw "Invalid JSON structure."
+}
 
 try {
+    $config = ConvertFrom-Json `
+        -InputObject $rawJson `
+        -ErrorAction Stop
 
-    Write-Host ""
-    Write-Host "========================================"
-    Write-Host " PEPPERRUNNER V4.0 - JENKINS"
-    Write-Host "========================================"
-
-    # ==========================================
-    # JENKINS ENVIRONMENT
-    # ==========================================
-
-    $identity = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
-
-    Write-Host "Build Number    : $env:BUILD_NUMBER"
-    Write-Host "Jenkins Job     : $env:JOB_NAME"
-    Write-Host "Jenkins Node    : $env:NODE_NAME"
-    Write-Host "Workspace       : $env:WORKSPACE"
-    Write-Host "Service Account : $identity"
-    Write-Host "Application     : $env:TA_APPLICATION"
-    Write-Host "Environment     : $env:TA_ENVTYPE"
-    Write-Host "Execution Mode  : Automated"
-
-    # ==========================================
-    # VALIDATE ENVIRONMENT
-    # ==========================================
-
-    $application = ([string]$env:TA_APPLICATION).Trim()
-    $environment = ([string]$env:TA_ENVTYPE).Trim().ToUpperInvariant()
-
-    if ([string]::IsNullOrWhiteSpace($application)) {
-        throw "Application parameter is missing."
-    }
-
-    if ($application -notmatch '^[A-Za-z0-9_-]+$') {
-        throw "Invalid application name."
-    }
-
-    if ($environment -notin @("QA", "DEV")) {
-        throw "Only QA and DEV are supported."
-    }
-
-    # ==========================================
-    # VALIDATE FOLDER STRUCTURE
-    # ==========================================
-
-    foreach ($folder in @(
-        $rootPath,
-        $sourcePath,
-        $runnerPath,
-        $securityPath
-    )) {
-
-        if (!(Test-Path -LiteralPath $folder -PathType Container)) {
-            throw "Required folder not found: $folder"
-        }
-    }
-
-    if (!(Test-Path -LiteralPath $reportsPath)) {
-
-        New-Item -ItemType Directory `
-            -Path $reportsPath -Force | Out-Null
-    }
-
-    if (!(Test-Path -LiteralPath $importerPath -PathType Leaf)) {
-        throw "TidalImporter.ps1 not found."
-    }
-
-    Write-Host "[PASS] PepperRunner folders verified." `
+    Write-Host "[PASS] JSON parsing successful." `
         -ForegroundColor Green
-
-    # ==========================================
-    # LOAD SECURITY MODULE
-    # ==========================================
-
-    $authorizationModule = Join-Path `
-        $securityPath "TidalAuthorization.psm1"
-
-    Import-Module $authorizationModule `
-        -Force -ErrorAction Stop
-
-    $policy = Get-TidalAutomatedPolicy
-
-    Write-Host "Policy Version : $($policy.PolicyVersion)"
-    Write-Host "Policy Enabled : $($policy.Enabled)"
-
-    Write-Host "[PASS] Authorization module loaded." `
-        -ForegroundColor Green
-
-    # ==========================================
-    # UPDATE EXISTING JENKINS ARGUMENTS
-    # ==========================================
-
-    $env:destination = "$runnerPath\"
-
-    if ([string]::IsNullOrWhiteSpace(
-        $env:TA_TESTSUITE_ARGS
-    )) {
-        throw "TA_TESTSUITE_ARGS is missing."
-    }
-
-    $env:testargs = $env:TA_TESTSUITE_ARGS.Replace(
-        "C:\Tidalv4.0",
-        $runnerPath
-    )
-
-    $env:TA_TESTSUITE_ARGS = $env:testargs
-
-    Write-Host "[PASS] Execution arguments initialized." `
-        -ForegroundColor Green
-
-    # Do not print complete testargs.
-    # They may contain sensitive credentials.
-
-    # ==========================================
-    # VALIDATE APPLICATION CONFIGURATION
-    # ==========================================
-
-    $applicationPath = Join-Path `
-        $runnerPath $application
-
-    $configPath = Join-Path `
-        $applicationPath "${environment}_config.json"
-
-    Write-Host ""
-    Write-Host "Configuration: $configPath"
-
-    if (!(Test-Path -LiteralPath $configPath -PathType Leaf)) {
-        throw "Application configuration not found."
-    }
-
-    $config = Get-Content `
-        -LiteralPath $configPath -Raw |
-        ConvertFrom-Json -ErrorAction Stop
-
-    if (!$config.jobgroup) {
-        throw "No jobs configured."
-    }
-
-    $jobs = @($config.jobgroup)
-
-    Write-Host "Framework Version: $($config.Metadata.FrameworkVersion)"
-    Write-Host "Configured Jobs  : $($jobs.Count)"
-
-    $jobs |
-        Select-Object name,
-                      JobidAlias,
-                      ExecutionOrder |
-        Format-Table -AutoSize |
-        Out-Host
-
-    Write-Host "[PASS] Application JSON validated." `
-        -ForegroundColor Green
-
-    # ==========================================
-    # PREPARE EXECUTION
-    # ==========================================
-
-    Set-Location $sourcePath
-
-    Write-Host ""
-    Write-Host "Source Directory: $sourcePath"
-    Write-Host "Runner Directory: $runnerPath"
-    Write-Host "Reports Directory: $reportsPath"
-
-    # ==========================================
-    # PREFLIGHT EXECUTION
-    # ==========================================
-
-    if ($preflightOnly) {
-
-        Write-Host ""
-        Write-Host "========================================"
-        Write-Host "[PASS] JENKINS PREFLIGHT COMPLETED" `
-            -ForegroundColor Green
-        Write-Host "========================================"
-
-        Write-Host "[NOTE] No Tidal jobs submitted."
-
-        exit 0
-    }
-
-    # ==========================================
-    # LIVE EXECUTION PROTECTION
-    # ==========================================
-
-    if ($policy.Enabled -isnot [bool] -or
-        $policy.Enabled -ne $true) {
-
-        throw "Automated execution policy is disabled."
-    }
-
-    # Live execution remains blocked until
-    # trusted runtime authorization is complete.
-
-    throw "Live automated execution is pending implementation."
-
 }
 catch {
-
-    Write-Host ""
-    Write-Host "========================================"
-    Write-Host "[FAIL] PEPPERRUNNER EXECUTION FAILED" `
-        -ForegroundColor Red
-
-    Write-Host $_.Exception.Message `
-        -ForegroundColor Red
-
-    Write-Host "========================================"
-
-    exit 1
+    throw "Invalid application JSON. Check syntax and encoding."
 }
