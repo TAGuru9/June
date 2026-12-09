@@ -1,40 +1,99 @@
 
+$ErrorActionPreference = "Stop"
+
 $path = "C:\PepperRunner\Runner\CLMS\QA_config.json"
 
-$pythonCode = @'
-import json
-import sys
+try {
 
-try:
-    with open(sys.argv[1], encoding="utf-8-sig") as f:
-        config = json.load(f)
+    Write-Host "===== PEPPERRUNNER JSON VALIDATION ====="
 
-    print("[PASS] JSON validation successful")
-    print("Total jobs:", len(config.get("jobgroup", [])))
-
-except json.JSONDecodeError as e:
-    print("[FAIL] Invalid JSON")
-    print("Error:", e.msg)
-    print("Line:", e.lineno)
-    print("Column:", e.colno)
-    print("Position:", e.pos)
-    sys.exit(1)
-
-except Exception as e:
-    print("[FAIL]", type(e).__name__)
-    sys.exit(1)
-'@
-
-if (Get-Command python -ErrorAction SilentlyContinue) {
-
-    $pythonCode | python - $path
-
-    if ($LASTEXITCODE -ne 0) {
-        exit 1
+    if (!(Test-Path -LiteralPath $path -PathType Leaf)) {
+        throw "Configuration file not found."
     }
 
+    Write-Host "File: $path"
+    Write-Host "Size: $((Get-Item $path).Length) bytes"
+
+    # Load JSON parser available in .NET
+    Add-Type -AssemblyName System.Runtime.Serialization
+
+    $raw = [System.IO.File]::ReadAllText($path)
+    $raw = $raw.TrimStart([char]0xFEFF).Trim()
+
+    if ([string]::IsNullOrWhiteSpace($raw)) {
+        throw "JSON file is empty."
+    }
+
+    $bytes = [System.Text.Encoding]::UTF8.GetBytes($raw)
+
+    $quotas = New-Object System.Xml.XmlDictionaryReaderQuotas
+
+    $quotas.MaxDepth = 200
+    $quotas.MaxStringContentLength = 10000000
+    $quotas.MaxArrayLength = 10000000
+
+    $reader = $null
+
+    try {
+
+        $reader = [System.Runtime.Serialization.Json.JsonReaderWriterFactory]::CreateJsonReader(
+            $bytes,
+            $quotas
+        )
+
+        while ($reader.Read()) {
+            # Validate JSON structure
+        }
+
+        Write-Host "[PASS] JSON structure validated." -ForegroundColor Green
+
+    }
+    finally {
+
+        if ($null -ne $reader) {
+            $reader.Close()
+        }
+
+    }
+
+    $config = ConvertFrom-Json `
+        -InputObject $raw `
+        -ErrorAction Stop
+
+    Write-Host "[PASS] PowerShell JSON parsing successful." -ForegroundColor Green
+
+    Write-Host "Total Jobs: $(@($config.jobgroup).Count)"
+
+    $config.jobgroup |
+        Select-Object name, JobidAlias, ExecutionOrder |
+        Format-Table -AutoSize
+
+    Write-Host "[PASS] JSON VALIDATION COMPLETED" -ForegroundColor Green
+
+    exit 0
+
 }
-else {
-    Write-Host "Python is not installed."
+catch {
+
+    Write-Host "[FAIL] JSON VALIDATION FAILED" -ForegroundColor Red
+
+    $exception = $_.Exception
+
+    while ($null -ne $exception) {
+
+        Write-Host "Exception Type: $($exception.GetType().FullName)"
+
+        if ($exception -is [System.Xml.XmlException]) {
+
+            Write-Host "Error Line: $($exception.LineNumber)"
+            Write-Host "Error Column: $($exception.LinePosition)"
+
+        }
+
+        $exception = $exception.InnerException
+    }
+
+    Write-Host "Original JSON remains unchanged."
+
     exit 1
 }
