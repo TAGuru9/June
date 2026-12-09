@@ -1,66 +1,40 @@
 
 $path = "C:\PepperRunner\Runner\CLMS\QA_config.json"
 
-Add-Type -AssemblyName System.Web.Extensions
+$pythonCode = @'
+import json
+import sys
 
-$raw = [System.IO.File]::ReadAllText($path)
-$raw = $raw.TrimStart([char]0xFEFF).Trim()
+try:
+    with open(sys.argv[1], encoding="utf-8-sig") as f:
+        config = json.load(f)
 
-$serializer = New-Object `
-    System.Web.Script.Serialization.JavaScriptSerializer
+    print("[PASS] JSON validation successful")
+    print("Total jobs:", len(config.get("jobgroup", [])))
 
-$serializer.MaxJsonLength = [int]::MaxValue
-$serializer.RecursionLimit = 200
+except json.JSONDecodeError as e:
+    print("[FAIL] Invalid JSON")
+    print("Error:", e.msg)
+    print("Line:", e.lineno)
+    print("Column:", e.colno)
+    print("Position:", e.pos)
+    sys.exit(1)
 
-Write-Host "Checking configuration: $path"
-Write-Host "File size: $((Get-Item $path).Length) bytes"
-Write-Host "Character count: $($raw.Length)"
+except Exception as e:
+    print("[FAIL]", type(e).__name__)
+    sys.exit(1)
+'@
 
-try {
+if (Get-Command python -ErrorAction SilentlyContinue) {
 
-    $null = $serializer.DeserializeObject($raw)
+    $pythonCode | python - $path
 
-    $config = ConvertFrom-Json `
-        -InputObject $raw `
-        -ErrorAction Stop
-
-    Write-Host "JSON VALIDATION PASSED" `
-        -ForegroundColor Green
-
-    $config.jobgroup |
-        Select-Object name, JobidAlias, ExecutionOrder |
-        Format-Table -AutoSize
+    if ($LASTEXITCODE -ne 0) {
+        exit 1
+    }
 
 }
-catch {
-
-    Write-Host "JSON VALIDATION FAILED" `
-        -ForegroundColor Red
-
-    $message = $_.Exception.Message
-
-    if ($_.Exception.InnerException) {
-        $message = $_.Exception.InnerException.Message
-    }
-
-    if ($message -match '\((\d+)\)') {
-
-        $position = [int]$Matches[1]
-
-        if ($position -le $raw.Length) {
-
-            $before = $raw.Substring(0, $position)
-            $line = ($before -split "`n").Count
-            $column = $position - $before.LastIndexOf("`n")
-
-            Write-Host "Character position: $position"
-            Write-Host "Approximate line: $line"
-            Write-Host "Approximate column: $column"
-        }
-    }
-    else {
-        Write-Host "Parser did not provide an error position."
-    }
-
-    Write-Host "Original file remains unchanged."
+else {
+    Write-Host "Python is not installed."
+    exit 1
 }
