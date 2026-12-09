@@ -1,31 +1,66 @@
-# Read JSON with explicit UTF-8 encoding
-$rawJson = Get-Content `
-    -LiteralPath $configPath `
-    -Raw `
-    -Encoding UTF8 `
-    -ErrorAction Stop
 
-# Remove leading BOM and surrounding whitespace
-$rawJson = $rawJson.TrimStart([char]0xFEFF).Trim()
+$path = "C:\PepperRunner\Runner\CLMS\QA_config.json"
 
-if ([string]::IsNullOrWhiteSpace($rawJson)) {
-    throw "Configuration JSON is empty."
-}
+Add-Type -AssemblyName System.Web.Extensions
 
-if (!$rawJson.StartsWith("{") -or
-    !$rawJson.EndsWith("}")) {
+$raw = [System.IO.File]::ReadAllText($path)
+$raw = $raw.TrimStart([char]0xFEFF).Trim()
 
-    throw "Invalid JSON structure."
-}
+$serializer = New-Object `
+    System.Web.Script.Serialization.JavaScriptSerializer
+
+$serializer.MaxJsonLength = [int]::MaxValue
+$serializer.RecursionLimit = 200
+
+Write-Host "Checking configuration: $path"
+Write-Host "File size: $((Get-Item $path).Length) bytes"
+Write-Host "Character count: $($raw.Length)"
 
 try {
+
+    $null = $serializer.DeserializeObject($raw)
+
     $config = ConvertFrom-Json `
-        -InputObject $rawJson `
+        -InputObject $raw `
         -ErrorAction Stop
 
-    Write-Host "[PASS] JSON parsing successful." `
+    Write-Host "JSON VALIDATION PASSED" `
         -ForegroundColor Green
+
+    $config.jobgroup |
+        Select-Object name, JobidAlias, ExecutionOrder |
+        Format-Table -AutoSize
+
 }
 catch {
-    throw "Invalid application JSON. Check syntax and encoding."
+
+    Write-Host "JSON VALIDATION FAILED" `
+        -ForegroundColor Red
+
+    $message = $_.Exception.Message
+
+    if ($_.Exception.InnerException) {
+        $message = $_.Exception.InnerException.Message
+    }
+
+    if ($message -match '\((\d+)\)') {
+
+        $position = [int]$Matches[1]
+
+        if ($position -le $raw.Length) {
+
+            $before = $raw.Substring(0, $position)
+            $line = ($before -split "`n").Count
+            $column = $position - $before.LastIndexOf("`n")
+
+            Write-Host "Character position: $position"
+            Write-Host "Approximate line: $line"
+            Write-Host "Approximate column: $column"
+        }
+    }
+    else {
+        Write-Host "Parser did not provide an error position."
+    }
+
+    Write-Host "Original file remains unchanged."
 }
