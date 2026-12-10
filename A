@@ -1,99 +1,280 @@
 
 $ErrorActionPreference = "Stop"
 
-$path = "C:\PepperRunner\Runner\CLMS\QA_config.json"
+# ==============================================
+# PEPPERRUNNER V4.0
+# CONFIGURATION BUILDER - AUTOMATED MODE UPDATE
+# QA TEST AUTOMATION TEAM
+# ==============================================
 
-try {
+$root = "C:\PepperRunner\Source\ConfigBuilder"
 
-    Write-Host "===== PEPPERRUNNER JSON VALIDATION ====="
+Write-Host ""
+Write-Host "========================================" -ForegroundColor Cyan
+Write-Host " PEPPERRUNNER CONFIG BUILDER UPDATE"
+Write-Host "========================================" -ForegroundColor Cyan
 
-    if (!(Test-Path -LiteralPath $path -PathType Leaf)) {
-        throw "Configuration file not found."
+# ==============================================
+# STEP 1 - FIND CONFIGURATION BUILDER
+# ==============================================
+
+$files = @(
+    Get-ChildItem -LiteralPath $root `
+        -Recurse -File `
+        -Filter "TidalConfigBuilder_v4_1.ps1"
+)
+
+if ($files.Count -ne 1) {
+    throw "Expected exactly one Configuration Builder script. Found $($files.Count)."
+}
+
+$path = $files[0].FullName
+
+Write-Host "Source: $path"
+
+$original = [System.IO.File]::ReadAllText($path)
+$content = $original
+
+# ==============================================
+# STEP 2 - UPDATE EXECUTION MODE VALIDATION
+# ==============================================
+
+$oldValidation = @'
+if($mode -and $mode -ne 'Interactive')
+'@
+
+$newValidation = @'
+if($mode -and $mode -notin @('Interactive','Automated'))
+'@
+
+$validationPattern = "if\s*\(\s*\`$mode\s+-and\s+\`$mode\s+-ne\s+'Interactive'\s*\)"
+
+$validationMatches = [regex]::Matches(
+    $content,
+    $validationPattern
+)
+
+if ($validationMatches.Count -eq 1) {
+
+    $content = [regex]::Replace(
+        $content,
+        $validationPattern,
+        $newValidation
+    )
+
+    $content = $content.Replace(
+        'Automated mode is not approved/integrated; use Interactive.',
+        'Invalid execution mode. Use Interactive or Automated.'
+    )
+
+    Write-Host "[PASS] Mode validation updated." `
+        -ForegroundColor Green
+
+}
+elseif ($validationMatches.Count -eq 0 -and
+        $content.Contains($newValidation)) {
+
+    Write-Host "[NOTE] Mode validation already updated."
+
+}
+else {
+
+    throw "Could not uniquely identify execution mode validation."
+
+}
+
+# ==============================================
+# STEP 3 - UPDATE APPROVAL MODE DROPDOWN
+# ==============================================
+
+$dropdownPattern = "(?m)^.*Approval mode.*$"
+
+$dropdownMatches = [regex]::Matches(
+    $content,
+    $dropdownPattern
+)
+
+$dropdownUpdated = $false
+
+foreach ($match in $dropdownMatches) {
+
+    $oldLine = $match.Value
+
+    if ($oldLine -match "['""]Automated['""]") {
+
+        $dropdownUpdated = $true
+
+        Write-Host "[NOTE] Automated option already present."
+
+        break
     }
 
-    Write-Host "File: $path"
-    Write-Host "Size: $((Get-Item $path).Length) bytes"
+    if ($oldLine.Contains("'Interactive'")) {
 
-    # Load JSON parser available in .NET
-    Add-Type -AssemblyName System.Runtime.Serialization
-
-    $raw = [System.IO.File]::ReadAllText($path)
-    $raw = $raw.TrimStart([char]0xFEFF).Trim()
-
-    if ([string]::IsNullOrWhiteSpace($raw)) {
-        throw "JSON file is empty."
-    }
-
-    $bytes = [System.Text.Encoding]::UTF8.GetBytes($raw)
-
-    $quotas = New-Object System.Xml.XmlDictionaryReaderQuotas
-
-    $quotas.MaxDepth = 200
-    $quotas.MaxStringContentLength = 10000000
-    $quotas.MaxArrayLength = 10000000
-
-    $reader = $null
-
-    try {
-
-        $reader = [System.Runtime.Serialization.Json.JsonReaderWriterFactory]::CreateJsonReader(
-            $bytes,
-            $quotas
+        $newLine = $oldLine.Replace(
+            "'Interactive'",
+            "'Interactive','Automated'"
         )
 
-        while ($reader.Read()) {
-            # Validate JSON structure
-        }
+        $content = $content.Replace(
+            $oldLine,
+            $newLine
+        )
 
-        Write-Host "[PASS] JSON structure validated." -ForegroundColor Green
+        $dropdownUpdated = $true
 
-    }
-    finally {
-
-        if ($null -ne $reader) {
-            $reader.Close()
-        }
-
+        break
     }
 
-    $config = ConvertFrom-Json `
-        -InputObject $raw `
-        -ErrorAction Stop
+    if ($oldLine.Contains('"Interactive"')) {
 
-    Write-Host "[PASS] PowerShell JSON parsing successful." -ForegroundColor Green
+        $newLine = $oldLine.Replace(
+            '"Interactive"',
+            '"Interactive","Automated"'
+        )
 
-    Write-Host "Total Jobs: $(@($config.jobgroup).Count)"
+        $content = $content.Replace(
+            $oldLine,
+            $newLine
+        )
 
-    $config.jobgroup |
-        Select-Object name, JobidAlias, ExecutionOrder |
-        Format-Table -AutoSize
+        $dropdownUpdated = $true
 
-    Write-Host "[PASS] JSON VALIDATION COMPLETED" -ForegroundColor Green
+        break
+    }
+}
 
-    exit 0
+if (!$dropdownUpdated) {
+
+    throw "Approval mode dropdown could not be updated safely. Original file remains unchanged."
 
 }
-catch {
 
-    Write-Host "[FAIL] JSON VALIDATION FAILED" -ForegroundColor Red
+Write-Host "[PASS] Approval mode dropdown located." `
+    -ForegroundColor Green
 
-    $exception = $_.Exception
+# ==============================================
+# STEP 4 - RETAIN AUTOMATED MODE REVIEW NOTE
+# ==============================================
 
-    while ($null -ne $exception) {
+$reviewMessage = 'Automated execution requires trusted authorization and runtime verification.'
 
-        Write-Host "Exception Type: $($exception.GetType().FullName)"
+if (!$content.Contains($reviewMessage)) {
 
-        if ($exception -is [System.Xml.XmlException]) {
+    $modePattern = "(?m)^.*Get-PathValue.*ExecutionSettings\.Mode.*Invalid execution mode.*$"
 
-            Write-Host "Error Line: $($exception.LineNumber)"
-            Write-Host "Error Column: $($exception.LinePosition)"
+    $modeMatches = [regex]::Matches(
+        $content,
+        $modePattern
+    )
 
+    if ($modeMatches.Count -eq 1) {
+
+        $modeLine = $modeMatches[0].Value
+
+        $additionalCheck = @'
+
+        if ($mode -eq 'Automated') {
+            $notes.Add("$tag : Automated execution requires trusted authorization and runtime verification.")
         }
+'@
 
-        $exception = $exception.InnerException
+        $content = $content.Replace(
+            $modeLine,
+            ($modeLine + "`r`n" + $additionalCheck)
+        )
+
+        Write-Host "[PASS] Automated review note added." `
+            -ForegroundColor Green
+
     }
+    else {
 
-    Write-Host "Original JSON remains unchanged."
+        throw "Unable to insert Automated review note safely."
 
-    exit 1
+    }
 }
+
+# ==============================================
+# STEP 5 - VALIDATE POWERSHELL SYNTAX
+# ==============================================
+
+$tokens = $null
+$parseErrors = $null
+
+$null = [System.Management.Automation.Language.Parser]::ParseInput(
+    $content,
+    [ref]$tokens,
+    [ref]$parseErrors
+)
+
+if ($parseErrors.Count -gt 0) {
+
+    Write-Host "[FAIL] PowerShell syntax validation." `
+        -ForegroundColor Red
+
+    $parseErrors |
+        Select-Object Message, Extent |
+        Format-List
+
+    throw "Update cancelled. Original file unchanged."
+
+}
+
+Write-Host "[PASS] PowerShell syntax validated." `
+    -ForegroundColor Green
+
+# ==============================================
+# STEP 6 - BACKUP ORIGINAL SOURCE
+# ==============================================
+
+$backupFolder = "C:\PepperRunner\Backups\ConfigBuilder"
+
+New-Item -ItemType Directory `
+    -Path $backupFolder `
+    -Force | Out-Null
+
+$stamp = Get-Date -Format "yyyyMMdd_HHmmss"
+
+$backup = Join-Path $backupFolder `
+    "TidalConfigBuilder_before_Automated_$stamp.ps1.bak"
+
+Copy-Item -LiteralPath $path `
+    -Destination $backup `
+    -ErrorAction Stop
+
+Write-Host "[PASS] Original source backed up." `
+    -ForegroundColor Green
+
+# ==============================================
+# STEP 7 - SAVE UPDATED SOURCE
+# ==============================================
+
+[System.IO.File]::WriteAllText(
+    $path,
+    $content,
+    (New-Object System.Text.UTF8Encoding($true))
+)
+
+Write-Host ""
+Write-Host "========================================" `
+    -ForegroundColor Green
+
+Write-Host " CONFIGURATION BUILDER UPDATE COMPLETED"
+
+Write-Host "========================================" `
+    -ForegroundColor Green
+
+Write-Host "Updated File : $path"
+Write-Host "Backup File  : $backup"
+
+Write-Host ""
+Write-Host "Supported configuration modes:"
+Write-Host "  1. Interactive"
+Write-Host "  2. Automated"
+
+Write-Host ""
+Write-Host "[NOTE] Automated runtime authorization remains required." `
+    -ForegroundColor Yellow
+
+Write-Host "[NOTE] No Tidal jobs executed."
