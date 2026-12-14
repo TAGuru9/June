@@ -1,0 +1,133 @@
+DECLARE @Year INT = 2026;
+
+;WITH Folders AS
+(
+    SELECT
+        CF_ITEM_ID,
+        CF_FATHER_ID,
+        CF_ITEM_NAME,
+
+        CAST(CF_ITEM_NAME AS VARCHAR(MAX))
+            AS folder_path,
+
+        CAST(NULL AS VARCHAR(500))
+            AS Portfolio,
+
+        CAST(NULL AS INT)
+            AS Project_ID,
+
+        0 AS Folder_Level
+
+    FROM CYCL_FOLD
+
+    WHERE CF_ITEM_NAME =
+        CONCAT(@Year, ' Test Lab Folder')
+
+    UNION ALL
+
+    SELECT
+        c.CF_ITEM_ID,
+        c.CF_FATHER_ID,
+        c.CF_ITEM_NAME,
+
+        CAST(
+            f.folder_path + ' / ' + c.CF_ITEM_NAME
+            AS VARCHAR(MAX)
+        ),
+
+        CAST(
+            CASE
+                WHEN f.Folder_Level = 0
+                THEN c.CF_ITEM_NAME
+                ELSE f.Portfolio
+            END AS VARCHAR(500)
+        ),
+
+        CASE
+            WHEN f.Folder_Level = 1
+            THEN c.CF_ITEM_ID
+            ELSE f.Project_ID
+        END,
+
+        f.Folder_Level + 1
+
+    FROM CYCL_FOLD c
+
+    INNER JOIN Folders f
+        ON c.CF_FATHER_ID = f.CF_ITEM_ID
+),
+
+ExecutionData AS
+(
+    SELECT
+        f.Portfolio,
+        f.Project_ID,
+        r.RN_RUN_ID,
+
+        CASE
+            WHEN t.TS_NAME LIKE 'TA[_]%'
+            THEN 1 ELSE 0
+        END AS TA,
+
+        CASE
+            WHEN t.TS_NAME NOT LIKE 'TA[_]%'
+                 OR t.TS_NAME IS NULL
+            THEN 1 ELSE 0
+        END AS MA
+
+    FROM Folders f
+
+    INNER JOIN CYCLE c
+        ON c.CY_FOLDER_ID = f.CF_ITEM_ID
+
+    INNER JOIN RUN r
+        ON r.RN_CYCLE_ID = c.CY_CYCLE_ID
+
+    LEFT JOIN TEST t
+        ON r.RN_TEST_ID = t.TS_TEST_ID
+
+    WHERE r.RN_EXECUTION_DATE >=
+          DATEFROMPARTS(@Year, 1, 1)
+
+      AND r.RN_EXECUTION_DATE <
+          DATEFROMPARTS(@Year + 1, 1, 1)
+
+      AND f.Portfolio IS NOT NULL
+)
+
+SELECT
+    CASE
+        WHEN GROUPING(Portfolio) = 1
+        THEN 'TOTAL'
+        ELSE Portfolio
+    END AS Portfolio,
+
+    COUNT(DISTINCT Project_ID)
+        AS Projects,
+
+    COUNT(RN_RUN_ID)
+        AS [Total executions],
+
+    SUM(TA) AS TA,
+
+    SUM(MA) AS MA,
+
+    CAST(
+        100.0 * SUM(TA) /
+        NULLIF(COUNT(RN_RUN_ID), 0)
+        AS DECIMAL(10,1)
+    ) AS [% Automated]
+
+FROM ExecutionData
+
+GROUP BY GROUPING SETS
+(
+    (Portfolio),
+    ()
+)
+
+ORDER BY
+    GROUPING(Portfolio),
+    Portfolio
+
+OPTION (MAXRECURSION 100);
