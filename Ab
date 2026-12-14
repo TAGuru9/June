@@ -7,9 +7,6 @@ DECLARE @Year INT = 2026;
         CF_FATHER_ID,
         CF_ITEM_NAME,
 
-        CAST(CF_ITEM_NAME AS VARCHAR(MAX))
-            AS folder_path,
-
         CAST(NULL AS VARCHAR(500))
             AS Portfolio,
 
@@ -18,7 +15,7 @@ DECLARE @Year INT = 2026;
 
         0 AS Folder_Level
 
-    FROM CYCL_FOLD
+    FROM [amfc_isqat_db].[td].CYCL_FOLD
 
     WHERE CF_ITEM_NAME =
         CONCAT(@Year, ' Test Lab Folder')
@@ -29,11 +26,6 @@ DECLARE @Year INT = 2026;
         c.CF_ITEM_ID,
         c.CF_FATHER_ID,
         c.CF_ITEM_NAME,
-
-        CAST(
-            f.folder_path + ' / ' + c.CF_ITEM_NAME
-            AS VARCHAR(MAX)
-        ),
 
         CAST(
             CASE
@@ -51,7 +43,7 @@ DECLARE @Year INT = 2026;
 
         f.Folder_Level + 1
 
-    FROM CYCL_FOLD c
+    FROM [amfc_isqat_db].[td].CYCL_FOLD c
 
     INNER JOIN Folders f
         ON c.CF_FATHER_ID = f.CF_ITEM_ID
@@ -77,13 +69,13 @@ ExecutionData AS
 
     FROM Folders f
 
-    INNER JOIN CYCLE c
+    INNER JOIN [amfc_isqat_db].[td].CYCLE c
         ON c.CY_FOLDER_ID = f.CF_ITEM_ID
 
-    INNER JOIN RUN r
+    INNER JOIN [amfc_isqat_db].[td].RUN r
         ON r.RN_CYCLE_ID = c.CY_CYCLE_ID
 
-    LEFT JOIN TEST t
+    LEFT JOIN [amfc_isqat_db].[td].TEST t
         ON r.RN_TEST_ID = t.TS_TEST_ID
 
     WHERE r.RN_EXECUTION_DATE >=
