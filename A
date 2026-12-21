@@ -1,60 +1,8 @@
-// Salesforce Login - CSS selector workaround
-
-WebDriverWait loginWait = new WebDriverWait(
-    init.driver, Duration.ofSeconds(30)
+console.table(
+    Array.from(document.querySelectorAll('iframe'))
+        .map(f => ({
+            id: f.id,
+            name: f.name,
+            className: f.className
+        }))
 );
-
-loginWait.ignoring(
-    StaleElementReferenceException.class
-);
-
-loginWait.pollingEvery(
-    Duration.ofMillis(500)
-);
-
-// Reset to main document
-init.driver.switchTo().defaultContent();
-
-System.out.println(
-    "Current page: " + init.driver.getTitle()
-);
-
-// Locate iframe using CSS selector
-By iframeBy = By.cssSelector(
-    "iframe[name^='vfFrameId']"
-);
-
-// Wait and switch to iframe
-loginWait.until(
-    ExpectedConditions.frameToBeAvailableAndSwitchToIt(
-        iframeBy
-    )
-);
-
-System.out.println("Iframe switched successfully");
-
-// Locate Login button using parent row
-By loginBy = By.cssSelector(
-    "#topButtonRow input[name='login'][title='Login']"
-);
-
-// Wait until Login button is clickable
-WebElement loginButton = loginWait.until(
-    ExpectedConditions.refreshed(
-        ExpectedConditions.elementToBeClickable(loginBy)
-    )
-);
-
-// Click Login button
-loginButton.click();
-
-System.out.println("Login button clicked successfully");
-
-// Wait for navigation
-init.wait.HardWait(5000);
-
-// Switch back to main document
-init.driver.switchTo().defaultContent();
-
-// Capture screenshot
-init.reporter.AttachScreenShotToTest(init.driver);
