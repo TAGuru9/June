@@ -1,5 +1,3 @@
-init.wait.HardWait(10000);
-
 WebDriverWait loginWait = new WebDriverWait(
     init.driver, Duration.ofSeconds(15)
 );
@@ -8,6 +6,25 @@ loginWait.ignoring(
     StaleElementReferenceException.class
 );
 
+// ===== NEW CODE START =====
+
+init.driver.switchTo().defaultContent();
+
+System.out.println(
+    "Current page: " + init.driver.getTitle()
+);
+
+loginWait.until(
+    ExpectedConditions.frameToBeAvailableAndSwitchToIt(
+        home.iframe
+    )
+);
+
+System.out.println("Iframe switched successfully");
+
+// ===== NEW CODE END =====
+
+// Your existing Login button click
 loginWait.until(
     ExpectedConditions.elementToBeClickable(
         By.cssSelector(
