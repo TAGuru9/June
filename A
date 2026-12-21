@@ -1,4 +1,19 @@
-((JavascriptExecutor) init.driver).executeScript(
-    "document.querySelector(arguments[0]).click();",
-    "input[name='login'][title='Login']"
+init.wait.HardWait(10000);
+
+WebDriverWait loginWait = new WebDriverWait(
+    init.driver, Duration.ofSeconds(15)
 );
+
+loginWait.ignoring(
+    StaleElementReferenceException.class
+);
+
+loginWait.until(
+    ExpectedConditions.elementToBeClickable(
+        By.cssSelector(
+            "input[name='login'][title='Login']"
+        )
+    )
+).click();
+
+System.out.println("Login clicked successfully");
