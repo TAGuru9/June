@@ -1,20 +1,4 @@
-@SuppressWarnings("unchecked")
-List<WebElement> frames =
-    (List<WebElement>) ((JavascriptExecutor) driver)
-        .executeScript(
-            "const frames = [];" +
-            "function scan(root) {" +
-            "  root.querySelectorAll('*').forEach(el => {" +
-            "    if (el.tagName === 'IFRAME') {" +
-            "      frames.push(el);" +
-            "    }" +
-            "    if (el.shadowRoot) {" +
-            "      scan(el.shadowRoot);" +
-            "    }" +
-            "  });" +
-            "}" +
-            "scan(document);" +
-            "return frames;"
-        );
-
-System.out.println("Total iframes found: " + frames.size());
+((JavascriptExecutor) init.driver).executeScript(
+    "document.querySelector(arguments[0]).click();",
+    "input[name='login'][title='Login']"
+);
