@@ -1,8 +1,31 @@
-console.table(
-    Array.from(document.querySelectorAll('iframe'))
-        .map(f => ({
-            id: f.id,
-            name: f.name,
-            className: f.className
-        }))
+WebDriverWait loginWait = new WebDriverWait(
+    init.driver, Duration.ofSeconds(15)
 );
+
+loginWait.ignoring(
+    StaleElementReferenceException.class
+);
+
+init.driver.switchTo().defaultContent();
+
+// Switch using frame index instead of XPath or CSS
+loginWait.until(
+    ExpectedConditions.frameToBeAvailableAndSwitchToIt(0)
+);
+
+System.out.println("Iframe switched successfully");
+
+By loginBy = By.cssSelector(
+    "#topButtonRow input[name='login']"
+);
+
+loginWait.until(
+    ExpectedConditions.elementToBeClickable(loginBy)
+).click();
+
+System.out.println("Login clicked successfully");
+
+init.wait.HardWait(5000);
+init.driver.switchTo().defaultContent();
+
+init.reporter.AttachScreenShotToTest(init.driver);
