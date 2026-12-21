@@ -1,16 +1,54 @@
-Redesign my existing SmartBillGenie Streamlit application into a modern enterprise healthcare medical bill review dashboard using AmeriHealth Caritas branding.
+WebDriverWait loginWait = new WebDriverWait(
+    init.driver, Duration.ofSeconds(30)
+);
 
-1. Create a professional navy-blue header with the application name, subtitle and existing company logo.
-2. Use a three-step workflow indicator: Upload Document, Review Charges, Confirm & Export.
-3. Create a compact PDF upload section with a document processing status indicator.
-4. Display KPI cards for detected charges, selected total amount, total pages processed and extraction exceptions.
-5. Use a two-column layout with 75% width for charge review and 25% for financial summary.
-6. Improve the charge table with checkboxes, date filters, search, and currency formatting.
-7. Add a collapsible processing details and extraction exceptions section.
-8. Style export buttons with professional icons and consistent colors.
-9. Use a light gray background, white cards, subtle shadows, rounded corners and accessible typography.
-10. Use primary color #07365C, secondary color #0075B5, success #16805B, warning #F5A623 and background #F4F7FB.
-11. Preserve manual verification notices before exporting.
-12. Add responsive styling using custom CSS and native Streamlit components.
+By loginBy = By.xpath(
+    "//*[@id='topButtonRow']//input[@name='login']"
+);
 
-IMPORTANT: Preserve all existing PDF processing, OCR, calculations, filtering, session state, validation and export functionality. Do not modify business logic or introduce external data transfers. Only improve the presentation layer. Review the existing source code before making changes.
+WebElement loginBtn = loginWait.until(driver -> {
+
+    driver.switchTo().defaultContent();
+
+    List<WebElement> frames =
+        driver.findElements(By.tagName("iframe"));
+
+    for (WebElement frame : frames) {
+
+        driver.switchTo().defaultContent();
+
+        try {
+            if (!frame.isDisplayed()) {
+                continue;
+            }
+
+            driver.switchTo().frame(frame);
+
+            for (WebElement button :
+                    driver.findElements(loginBy)) {
+
+                if (button.isDisplayed()
+                        && button.isEnabled()) {
+
+                    System.out.println(
+                        "Login button found in iframe"
+                    );
+
+                    return button;
+                }
+            }
+
+        } catch (StaleElementReferenceException |
+                 NoSuchFrameException e) {
+            // Retry with fresh iframe references
+        }
+    }
+
+    driver.switchTo().defaultContent();
+
+    return null;
+});
+
+loginBtn.click();
+
+System.out.println("Login button clicked successfully");
