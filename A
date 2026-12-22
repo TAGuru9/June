@@ -1,30 +1,53 @@
-init.driver.switchTo().defaultContent();
+public void jsClickDirect(By locator) {
 
-WebDriverWait loginWait = new WebDriverWait(
-    init.driver, Duration.ofSeconds(15)
-);
+    if (!(locator instanceof By.ByXPath)
+            && !(locator instanceof By.ByCssSelector)) {
+        throw new IllegalArgumentException(
+            "Only XPath and CSS locators are supported"
+        );
+    }
 
-String selector =
-    "#topButtonRow input[name='login'][title='Login']";
+    By.Remotable.Parameters params =
+        ((By.Remotable) locator).getRemoteParameters();
 
-loginWait.until(driver ->
-    Boolean.TRUE.equals(
-        ((JavascriptExecutor) driver).executeScript(
-            "const b = window.frames[0].document" +
-            ".querySelector(arguments[0]);" +
-            "return !!b && !b.disabled;",
-            selector
+    JavascriptExecutor js =
+        (JavascriptExecutor) init.driver;
+
+    WebDriverWait wait = new WebDriverWait(
+        init.driver, Duration.ofSeconds(15)
+    );
+
+    wait.until(driver -> Boolean.TRUE.equals(
+        js.executeScript("""
+            let element;
+
+            if (arguments[0] === 'xpath') {
+                element = document.evaluate(
+                    arguments[1], document, null, 9, null
+                ).singleNodeValue;
+            } else {
+                element = document.querySelector(arguments[1]);
+            }
+
+            if (!element ||
+                element.disabled ||
+                element.getAttribute('aria-disabled') === 'true' ||
+                element.getClientRects().length === 0) {
+                return false;
+            }
+
+            element.scrollIntoView({
+                block: 'center'
+            });
+
+            element.click();
+
+            return true;
+            """,
+            params.using(),
+            params.value()
         )
-    )
-);
+    ));
 
-((JavascriptExecutor) init.driver).executeScript(
-    "window.frames[0].document" +
-    ".querySelector(arguments[0]).click();",
-    selector
-);
-
-System.out.println("Login button clicked");
-
-init.wait.HardWait(5000);
-init.reporter.AttachScreenShotToTest(init.driver);
+    System.out.println("JS Click successful: " + locator);
+}
