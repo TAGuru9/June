@@ -2,6 +2,7 @@ public void jsClickDirect(By locator) {
 
     if (!(locator instanceof By.ByXPath)
             && !(locator instanceof By.ByCssSelector)) {
+
         throw new IllegalArgumentException(
             "Only XPath and CSS locators are supported"
         );
@@ -18,32 +19,28 @@ public void jsClickDirect(By locator) {
     );
 
     wait.until(driver -> Boolean.TRUE.equals(
-        js.executeScript("""
-            let element;
+        js.executeScript(
 
-            if (arguments[0] === 'xpath') {
-                element = document.evaluate(
-                    arguments[1], document, null, 9, null
-                ).singleNodeValue;
-            } else {
-                element = document.querySelector(arguments[1]);
-            }
+            "var element;" +
 
-            if (!element ||
-                element.disabled ||
-                element.getAttribute('aria-disabled') === 'true' ||
-                element.getClientRects().length === 0) {
-                return false;
-            }
+            "if (arguments[0] === 'xpath') {" +
+            " element = document.evaluate(" +
+            " arguments[1], document, null, 9, null" +
+            " ).singleNodeValue;" +
+            "} else {" +
+            " element = document.querySelector(arguments[1]);" +
+            "}" +
 
-            element.scrollIntoView({
-                block: 'center'
-            });
+            "if (!element || element.disabled ||" +
+            " element.getAttribute('aria-disabled') === 'true' ||" +
+            " element.getClientRects().length === 0) {" +
+            " return false;" +
+            "}" +
 
-            element.click();
+            "element.scrollIntoView({block: 'center'});" +
+            "element.click();" +
+            "return true;",
 
-            return true;
-            """,
             params.using(),
             params.value()
         )
