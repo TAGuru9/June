@@ -1,34 +1,33 @@
-if (Boolean.getBoolean(
-        "peppermill.salesforce.staleRecovery")) {
+public boolean CanRecoverElement(WebElement element) {
+
+    return element instanceof WrapsElement
+            && Proxy.isProxyClass(element.getClass())
+            && Proxy.getInvocationHandler(element)
+                    instanceof LocatingElementHandler;
+}
+
+
+public WebElement RecoverStaleElement(
+        WebDriver driver, WebElement element) {
 
     WebDriverWait wait = new WebDriverWait(
-        driver, Duration.ofSeconds(15)
-    );
+            driver, Duration.ofSeconds(10));
 
-    wait.ignoring(
-        StaleElementReferenceException.class
-    );
+    wait.pollingEvery(Duration.ofMillis(500));
 
-    wait.until(d -> {
+    wait.ignoring(StaleElementReferenceException.class);
 
-        if (element.isDisplayed()
-                && element.isEnabled()) {
+    return wait.until(d -> {
 
-            element.click();
-            return true;
+        WebElement freshElement =
+                ((WrapsElement) element).getWrappedElement();
+
+        if (freshElement.isDisplayed()
+                && freshElement.isEnabled()) {
+
+            return freshElement;
         }
 
-        return false;
+        return null;
     });
-
-} else {
-
-    // Existing PepperMill functionality
-    Wait.SyncHandler(driver, element);
-
-    actions.Fire(driver)
-        .moveToElement(element)
-        .click()
-        .build()
-        .perform();
 }
