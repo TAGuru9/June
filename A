@@ -1,33 +1,5 @@
-public boolean CanRecoverElement(WebElement element) {
+We are encountering intermittent StaleElementReferenceException errors while executing Salesforce automation scripts. This appears to be related to dynamic UI rendering, where elements are refreshed after PepperMill initially identifies them.
 
-    return element instanceof WrapsElement
-            && Proxy.isProxyClass(element.getClass())
-            && Proxy.getInvocationHandler(element)
-                    instanceof LocatingElementHandler;
-}
+The Test Automation team is working on a centralized framework-level solution to handle stale elements through automatic re-identification and controlled retry logic, rather than implementing workarounds in individual scripts.
 
-
-public WebElement RecoverStaleElement(
-        WebDriver driver, WebElement element) {
-
-    WebDriverWait wait = new WebDriverWait(
-            driver, Duration.ofSeconds(10));
-
-    wait.pollingEvery(Duration.ofMillis(500));
-
-    wait.ignoring(StaleElementReferenceException.class);
-
-    return wait.until(d -> {
-
-        WebElement freshElement =
-                ((WrapsElement) element).getWrappedElement();
-
-        if (freshElement.isDisplayed()
-                && freshElement.isEnabled()) {
-
-            return freshElement;
-        }
-
-        return null;
-    });
-}
+We will validate the fix against Salesforce and other existing applications to ensure backward compatibility before rolling it out to the team.
