@@ -1,5 +1,10 @@
-We are encountering intermittent StaleElementReferenceException errors while executing Salesforce automation scripts. This appears to be related to dynamic UI rendering, where elements are refreshed after PepperMill initially identifies them.
 
-The Test Automation team is working on a centralized framework-level solution to handle stale elements through automatic re-identification and controlled retry logic, rather than implementing workarounds in individual scripts.
 
-We will validate the fix against Salesforce and other existing applications to ensure backward compatibility before rolling it out to the team.
+Thank you for sharing the update.
+
+I am coordinating with the respective resources to assist with Claude AI integration using VS Code. If your team can share the configuration steps for IntelliJ, we can explore that option as well, subject to the necessary approvals.
+
+In the meantime, please continue with the planned framework improvements using the currently available tools, as these outstanding dependencies should not prevent progress on the other enhancement activities.
+
+Let’s address the remaining dependencies in parallel to maintain momentum and stay aligned with the planned delivery timelines.
+
