@@ -1,3 +1,5 @@
+notepad "$env:USERPROFILE\.gradle\gradle.properties"
+
 systemProp.javax.net.ssl.trustStoreType=Windows-ROOT
 systemProp.javax.net.ssl.trustStore=NONE
 
