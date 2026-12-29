@@ -1,2 +1,4 @@
 systemProp.javax.net.ssl.trustStoreType=Windows-ROOT
 systemProp.javax.net.ssl.trustStore=NONE
+
+.\gradlew.bat "-Djavax.net.ssl.trustStoreType=Windows-ROOT-LOCALMACHINE" "-Djavax.net.ssl.trustStore=NONE" build -x test
